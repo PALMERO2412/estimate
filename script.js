@@ -272,7 +272,7 @@ estimateBtn.addEventListener('click', async () => {
 
         const resizedBase64 = resized.split(',')[1];
 
-        const response = await fetch('/.netlify/functions/estimate', {
+        const response = await fetch('/api/estimate', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             signal: controller.signal,
