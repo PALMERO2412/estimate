@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EstiMate - L'estimation universelle</title>
+    <meta name="description" content="Prenez en photo n'importe quel objet et obtenez une estimation de sa valeur sur le marché de l'occasion en France.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- Barre de navigation -->
+    <nav class="navbar">
+        <div class="nav-inner">
+            <a href="#" class="logo">
+                <span class="logo-mark">E</span>
+                <span>EstiMate</span>
+            </a>
+            <div class="nav-links">
+                <a href="#history" id="nav-history" class="hidden">Historique</a>
+                <a href="#how">Comment ça marche</a>
+                <a href="#categories">Catégories</a>
+                <a href="#faq">FAQ</a>
+            </div>
+            <a href="#estimer" class="nav-cta">Estimer un objet</a>
+        </div>
+    </nav>
+
+    <!-- Hero + module d'estimation -->
+    <header class="hero" id="estimer">
+        <div class="hero-glow" aria-hidden="true"></div>
+        <div class="hero-inner">
+            <div class="hero-copy">
+                <span class="badge"><span class="badge-dot"></span> Propulsé par Google Gemini · Occasion en France</span>
+                <h1>Combien vaut <em>vraiment</em> votre objet&nbsp;?</h1>
+                <p class="hero-sub">Prenez-le en photo. EstiMate l'identifie, compare les annonces d'occasion en France et vous propose une fourchette de prix réaliste.</p>
+
+                <ul class="hero-points">
+                    <li><span class="check">✓</span> Gratuit et sans inscription</li>
+                    <li><span class="check">✓</span> Marque et modèle reconnus automatiquement</li>
+                    <li><span class="check">✓</span> Recherche web des annonces comparables</li>
+                </ul>
+
+                <div class="stats">
+                    <div class="stat"><strong>Gratuit</strong><span>sans abonnement</span></div>
+                    <div class="stat-sep"></div>
+                    <div class="stat"><strong>Sans compte</strong><span>accès direct</span></div>
+                    <div class="stat-sep"></div>
+                    <div class="stat"><strong>Occasion FR</strong><span>recherche web</span></div>
+                </div>
+            </div>
+
+            <!-- Carte d'estimation -->
+            <div class="estimator-card">
+                <div class="card-head">
+                    <div>
+                        <h2>Nouvelle estimation</h2>
+                        <p>Une photo nette, de face, suffit.</p>
+                    </div>
+                    <span class="step-pill" id="step-pill">Étape 1/2</span>
+                </div>
+
+                <!-- Zone d'ajout de la photo -->
+                <div class="upload-box" id="upload-box">
+                    <label for="file-input" class="upload-label">
+                        <span class="upload-icon" aria-hidden="true">
+                            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3.5"/></svg>
+                        </span>
+                        <span class="upload-text">Prendre une photo ou importer</span>
+                        <span class="upload-hint">Glissez-déposez une image ici · JPG, PNG, WebP</span>
+                        <span class="upload-btn">Choisir une image</span>
+                    </label>
+                    <input type="file" id="file-input" accept="image/jpeg,image/png,image/webp">
+                </div>
+
+                <!-- Message d'erreur de sélection de fichier -->
+                <p id="upload-error" class="upload-error hidden" role="alert"></p>
+
+                <!-- Zone d'aperçu de l'image (cachée par défaut) -->
+                <div id="preview-container" class="hidden">
+                    <div class="preview-frame">
+                        <img id="image-preview" src="" alt="Aperçu de votre objet">
+                        <button id="reset-btn" class="secondary-btn" type="button">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+                            Changer la photo
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Champ optionnel -->
+                <div class="input-group">
+                    <label for="user-context">Précisions <span>(optionnel)</span></label>
+                    <input type="text" id="user-context" maxlength="200" placeholder="Ex : rayé, neuf, année 2021, avec boîte…">
+                    <div class="chips" id="chips">
+                        <button type="button" class="chip">Neuf</button>
+                        <button type="button" class="chip">Très bon état</button>
+                        <button type="button" class="chip">Rayures légères</button>
+                        <button type="button" class="chip">Avec boîte</button>
+                    </div>
+                </div>
+
+                <!-- Bouton d'action principal -->
+                <button id="estimate-btn" class="primary-btn" type="button" disabled>
+                    <span id="estimate-btn-label">Estimer cet objet</span>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+                </button>
+
+                <!-- Zone de résultat (cachée par défaut) -->
+                <div id="result-container" class="hidden" aria-live="polite">
+                    <div id="loading" class="hidden">
+                        <div class="spinner"></div>
+                        <div>
+                            <p class="loading-title">Analyse de l'objet par l'IA…</p>
+                            <p class="loading-sub" id="loading-sub">Identification de la marque et du modèle</p>
+                        </div>
+                    </div>
+
+                    <div id="final-result" class="hidden">
+                        <span class="result-label">Objet reconnu</span>
+                        <h3 class="object-name" id="object-name">—</h3>
+                        <div class="result-divider"></div>
+                        <span class="result-label">Valeur estimée</span>
+                        <p class="price" id="price-display">-- €</p>
+                        <p class="disclaimer">Fourchette générée par analyse visuelle et comparaison avec les annonces du marché de l'occasion.</p>
+                        <button type="button" class="copy-btn" id="copy-btn">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                            <span id="copy-label">Copier le résultat</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Nouvelle estimation (visible après un résultat) -->
+                <button id="new-btn" class="new-btn hidden" type="button">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3.5"/></svg>
+                    Nouvelle estimation
+                </button>
+
+                <p class="card-foot">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                    Vos photos ne sont pas stockées sur notre site.
+                </p>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <!-- Comment ça marche -->
+        <section class="section" id="how">
+            <div class="section-head">
+                <span class="eyebrow">Comment ça marche</span>
+                <h2>Une estimation en <em>trois</em> gestes</h2>
+                <p>Pas de formulaire interminable, pas de compte à créer. Juste une photo.</p>
+            </div>
+            <div class="steps">
+                <article class="step">
+                    <span class="step-num">01</span>
+                    <div class="step-icon">📸</div>
+                    <h3>Photographiez</h3>
+                    <p>Prenez votre objet en photo ou importez une image existante depuis votre galerie.</p>
+                </article>
+                <article class="step">
+                    <span class="step-num">02</span>
+                    <div class="step-icon">🔍</div>
+                    <h3>L'IA analyse</h3>
+                    <p>Marque, modèle, état&nbsp;: l'IA identifie l'objet et recherche les annonces comparables.</p>
+                </article>
+                <article class="step">
+                    <span class="step-num">03</span>
+                    <div class="step-icon">💶</div>
+                    <h3>Obtenez un prix</h3>
+                    <p>Recevez une fourchette indicative pour vendre au bon prix ou vérifier une annonce.</p>
+                </article>
+            </div>
+        </section>
+
+        <!-- Catégories -->
+        <section class="section section-alt" id="categories">
+            <div class="section-head">
+                <span class="eyebrow">Catégories</span>
+                <h2>Tout ce qui se vend, <em>s'estime</em></h2>
+                <p>Des petits objets du quotidien aux pièces de collection.</p>
+            </div>
+            <div class="categories">
+                <a href="#estimer" class="category"><span>📱</span><strong>High-tech</strong><small>Smartphones, consoles…</small></a>
+                <a href="#estimer" class="category"><span>👜</span><strong>Mode &amp; luxe</strong><small>Sacs, sneakers, montres</small></a>
+                <a href="#estimer" class="category"><span>🪑</span><strong>Maison</strong><small>Meubles, déco, électroménager</small></a>
+                <a href="#estimer" class="category"><span>🚲</span><strong>Sport &amp; loisirs</strong><small>Vélos, matériel, jeux</small></a>
+                <a href="#estimer" class="category"><span>🎸</span><strong>Musique</strong><small>Instruments, vinyles</small></a>
+                <a href="#estimer" class="category"><span>🏺</span><strong>Collection</strong><small>Antiquités, art, cartes</small></a>
+            </div>
+        </section>
+
+        <!-- Conseils photo -->
+        <section class="section">
+            <div class="section-head">
+                <span class="eyebrow">Bonnes pratiques</span>
+                <h2>Réussir sa photo pour un <em>meilleur</em> prix</h2>
+            </div>
+            <div class="tips">
+                <article class="tip">
+                    <span class="tip-icon" aria-hidden="true">☀️</span>
+                    <h3>Lumière naturelle</h3>
+                    <p>Évitez le flash et les contre-jours pour que l'IA lise bien les matières, les logos et les éventuels défauts.</p>
+                </article>
+                <article class="tip">
+                    <span class="tip-icon" aria-hidden="true">🎯</span>
+                    <h3>Objet centré et entier</h3>
+                    <p>Calez l'objet en entier sur un fond simple. Une étiquette ou une référence visible aide nettement l'identification.</p>
+                </article>
+                <article class="tip">
+                    <span class="tip-icon" aria-hidden="true">📝</span>
+                    <h3>Précisions utiles</h3>
+                    <p>Ajoutez l'année, la boîte d'origine, les accessoires fournis ou une rayure pour affiner la fourchette.</p>
+                </article>
+            </div>
+        </section>
+
+        <!-- FAQ -->
+        <section class="section section-alt" id="faq">
+            <div class="section-head">
+                <span class="eyebrow">FAQ</span>
+                <h2>Questions fréquentes</h2>
+            </div>
+            <div class="faq">
+                <details>
+                    <summary>Comment l'estimation est-elle calculée&nbsp;?</summary>
+                    <p>L'IA identifie l'objet sur la photo (marque, modèle, état apparent), puis recherche les annonces et prix constatés sur le marché de l'occasion en France pour proposer une fourchette réaliste.</p>
+                </details>
+                <details>
+                    <summary>Est-ce vraiment gratuit&nbsp;?</summary>
+                    <p>Oui, EstiMate est gratuit et ne nécessite aucune inscription.</p>
+                </details>
+                <details>
+                    <summary>Comment obtenir une estimation plus précise&nbsp;?</summary>
+                    <p>Prenez une photo nette, bien éclairée, et ajoutez des précisions&nbsp;: état, année, accessoires fournis, défauts éventuels.</p>
+                </details>
+                <details>
+                    <summary>Que deviennent mes photos&nbsp;?</summary>
+                    <p>Elles sont redimensionnées sur votre appareil puis transmises temporairement à l'API Google Gemini pour générer l'estimation. EstiMate ne les conserve sur aucun serveur.</p>
+                </details>
+                <details>
+                    <summary>L'estimation a-t-elle une valeur officielle&nbsp;?</summary>
+                    <p>Non. Elle est fournie à titre indicatif et ne remplace pas l'avis d'un expert certifié.</p>
+                </details>
+            </div>
+        </section>
+
+        <!-- Historique des estimations -->
+        <section class="section history-section hidden" id="history">
+            <div class="section-head">
+                <span class="eyebrow">Vos recherches</span>
+                <h2>Historique des <em>estimations</em></h2>
+                <p>Vos 5 dernières estimations, enregistrées uniquement sur cet appareil.</p>
+            </div>
+            <ul class="history-list" id="history-list"></ul>
+            <div class="history-actions">
+                <button type="button" class="link-btn" id="clear-history">Effacer l'historique</button>
+            </div>
+        </section>
+
+        <!-- Bandeau final -->
+        <section class="cta-band">
+            <h2>Prêt à découvrir ce que valent vos objets&nbsp;?</h2>
+            <a href="#estimer" class="cta-btn">Commencer une estimation</a>
+        </section>
+    </main>
+
+    <footer>
+        <div class="footer-inner">
+            <a href="#" class="logo">
+                <span class="logo-mark">E</span>
+                <span>EstiMate</span>
+            </a>
+            <p>Les estimations sont fournies à titre purement indicatif par une intelligence artificielle et ne constituent en aucun cas une expertise certifiée ou un engagement légal.</p>
+            <div class="footer-links">
+                <button type="button" class="link-btn" id="open-legal">Mentions légales</button>
+                <span>© 2026 EstiMate</span>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Modale Mentions légales (à compléter avant une mise en ligne publique) -->
+    <dialog id="legal-modal" class="legal-modal" aria-labelledby="legal-title">
+        <div class="legal-head">
+            <h2 id="legal-title">Mentions légales</h2>
+            <button type="button" class="legal-close" id="close-legal" aria-label="Fermer">×</button>
+        </div>
+        <p><strong>Éditeur&nbsp;:</strong> [À compléter : nom/prénom ou raison sociale, adresse].</p>
+        <p><strong>Contact&nbsp;:</strong> [À compléter : adresse e-mail de contact].</p>
+        <p><strong>Hébergement&nbsp;:</strong> Netlify, Inc. (netlify.com).</p>
+        <p><strong>Données et photos&nbsp;:</strong> les images envoyées sont redimensionnées dans votre navigateur puis transmises à l'API Google Gemini pour analyse. Elles ne sont pas stockées par EstiMate. L'historique reste enregistré uniquement dans le stockage local de votre navigateur.</p>
+    </dialog>
+
+    <script src="script.js"></script>
+</body>
+</html>
