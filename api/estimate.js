@@ -89,7 +89,7 @@ module.exports = async (req, res) => {
                         ]
                     }
                 ],
-                tools: [{ googleSearch: {} }],
+                // tools: [{ googleSearch: {} }],
                 generationConfig: {
                     thinkingConfig: { thinkingLevel: 'low' }
                 }
@@ -106,7 +106,7 @@ module.exports = async (req, res) => {
         }
 
         if (!response.ok) {
-            console.error('Erreur Gemini API:', response.status, textBody.slice(0, 500));
+            console.error('Erreur Gemini API:', response.status, textBody.slice(0, 2000));
             if (response.status === 429) {
                 return res.status(429).json({ error: { message: 'Trop de demandes en ce moment. Réessayez dans une minute.' } });
             }
