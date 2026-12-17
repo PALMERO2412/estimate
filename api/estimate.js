@@ -4,7 +4,7 @@ const BASE64_REGEX = /^[A-Za-z0-9+/]+={0,2}$/;
 
 // Modèle conservé de ta version : vérifie l'ID exact et thinkingConfig dans Google AI Studio en cas de 400/404.
 const GEMINI_ENDPOINT =
-    'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent';
+    'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent';
 
 function parseResponse(text) {
     const clean = (line) =>
