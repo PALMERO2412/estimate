@@ -89,7 +89,7 @@ module.exports = async (req, res) => {
                         ]
                     }
                 ],
-                // tools: [{ googleSearch: {} }],
+                tools: [{ googleSearch: {} }],
                 generationConfig: {
                     thinkingConfig: { thinkingLevel: 'low' }
                 }
