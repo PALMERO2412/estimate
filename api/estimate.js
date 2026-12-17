@@ -60,9 +60,9 @@ module.exports = async (req, res) => {
     }
 
     let promptText =
-        "Utilise Google Search pour rechercher les annonces actuelles et les prix constatés sur le marché de l'occasion en France pour cet objet exact. " +
-        "Analyse l'image, identifie la marque et le modèle précis, puis donne une fourchette de prix réaliste basée sur tes recherches web. " +
-        "Réponds uniquement sur deux lignes, sans aucun autre texte, sans source entre crochets ni mise en forme :\n" +
+        "Estime la valeur d'occasion en France uniquement à partir de la photo, des précisions fournies et de tes connaissances du marché, sans inventer d'annonces ni de liens.\n" +
+        "Analyse l'image, identifie la marque et le modèle précis, puis donne une fourchette de prix réaliste.\n" +
+        "Réponds uniquement sur deux lignes, sans aucun autre texte, sans source entre crochets ni mise en forme Markdown.\n" +
         "Ligne 1 : le nom exact de l'objet identifié (marque et modèle)\n" +
         "Ligne 2 : la fourchette de prix au format XX € - YY €";
 
