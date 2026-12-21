@@ -12,17 +12,36 @@ function parseResponse(text) {
             .replace(/\*\*/g, '')
             .replace(/\[\d+\]/g, '')
             .replace(/^[\s\-•#>]+/, '')
-            .replace(/^(ligne\s*[12]|objet|nom|produit|prix|fourchette|estimation)\s*:\s*/i, '')
             .trim();
 
     const lines = text.split('\n').map(clean).filter(Boolean);
-    const priceIndex = lines.findIndex((line) => /\d/.test(line) && /€|eur/i.test(line));
-    const price = priceIndex >= 0 ? lines[priceIndex] : (lines[1] || '');
-    const name = lines.find((_, index) => index !== priceIndex) || 'Objet non identifié';
+
+    const getField = (regex, fallbackIndex) => {
+        const matched = lines.find((line) => regex.test(line));
+        if (matched) return matched.replace(regex, '').trim();
+        const fb = lines[fallbackIndex];
+        if (!fb || /^(objet|nom|produit|global|leboncoin|lbc|vinted)\s*:/i.test(fb)) return '';
+        return fb.trim();
+    };
+
+    const normalizePlatform = (val) => {
+        if (!val || /non\s+adapt|n\/a|non\s+pertinent|aucun|indisponible|inconnu/i.test(val)) {
+            return null;
+        }
+        return val;
+    };
+
+    const name = getField(/^objet\s*:\s*/i, 0) || 'Objet non identifié';
+    const global = getField(/^(global|prix|estimation(\s+globale)?)\s*:\s*/i, 1) || 'Estimation indisponible';
+    const leboncoin = normalizePlatform(getField(/^(leboncoin|lbc)\s*:\s*/i, 2));
+    const vinted = normalizePlatform(getField(/^vinted\s*:\s*/i, 3));
 
     return {
         name,
-        price: price || 'Estimation indisponible'
+        price: global, // conservé pour la compatibilité
+        global,
+        leboncoin,
+        vinted
     };
 }
 
@@ -40,12 +59,14 @@ module.exports = async (req, res) => {
         });
     }
 
-    let body;
-    try {
-        body = typeof req.body === 'string' ? JSON.parse(req.body || '') : req.body;
-    } catch {
-        return res.status(400).json({ error: { message: 'Requête JSON invalide.' } });
-    }
+   let promptText =
+        "Estime la valeur d'occasion en France uniquement à partir de la photo, des précisions fournies et de tes connaissances du marché, sans inventer d'annonces ni de liens.\n" +
+        "Identifie la marque et le modèle précis, puis estime trois fourchettes réalistes : globale (marché de l'occasion en France), Leboncoin (couvre presque tout, y compris meubles, auto et gros matériel) et Vinted (pertinent surtout pour mode, chaussures, sacs, accessoires, livres, jouets, petite déco et petit high-tech).\n" +
+        "Réponds uniquement sur 4 lignes exactes, sans autre texte, sans source ni Markdown :\n" +
+        "OBJET: nom exact de l'objet identifié (marque et modèle)\n" +
+        "GLOBAL: fourchette au format XX € - YY €\n" +
+        "LEBONCOIN: fourchette au format XX € - YY €, ou Non adapté\n" +
+        "VINTED: fourchette au format XX € - YY €, ou Non adapté";
 
     if (!body || typeof body !== 'object') {
         return res.status(400).json({ error: { message: 'Requête invalide.' } });
@@ -107,8 +128,8 @@ module.exports = async (req, res) => {
 
         if (!response.ok) {
             console.error('Erreur Gemini API:', response.status, textBody.slice(0, 2000));
-            if (response.status === 429) {
-                return res.status(429).json({ error: { message: 'Trop de demandes en ce moment. Réessayez dans une minute.' } });
+if (response.status === 429) {
+            return res.status(429).json({ error: { message: 'Trop de demandes en ce moment. Réessayez dans une minute.' } });
             }
             return res.status(502).json({
                 error: { message: `Erreur du service d'estimation (code ${response.status}). Vérifiez les logs Vercel.` }
@@ -128,8 +149,8 @@ module.exports = async (req, res) => {
             });
         }
 
-        const { name, price } = parseResponse(outputText);
-        return res.status(200).json({ name, price });
+      const result = parseResponse(outputText);
+        return res.status(200).json(result);
     } catch (error) {
         console.error('Erreur interne fonction estimate:', error);
         return res.status(500).json({
