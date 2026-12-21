@@ -607,3 +607,71 @@ footer { border-top: 1px solid var(--line); background: var(--surface); }
     *, *::before, *::after { animation: none !important; transition: none !important; }
     html { scroll-behavior: auto; }
 }
+/* ---------- Estimation par plateforme (Leboncoin / Vinted) ---------- */
+.platform-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin: 14px 0 12px;
+}
+
+.platform-grid.hidden,
+.platform-link.hidden {
+    display: none;
+}
+
+.platform-card {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 12px;
+    text-align: center;
+}
+
+.platform-name {
+    display: block;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #64748b;
+    margin-bottom: 4px;
+}
+
+.platform-price {
+    font-size: 0.98rem;
+    font-weight: 700;
+    color: #0f172a;
+    margin: 0 0 6px;
+}
+
+.platform-price.is-na {
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: #94a3b8;
+    margin-bottom: 0;
+}
+
+.platform-link {
+    display: inline-block;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #4f46e5;
+    text-decoration: none;
+}
+
+.platform-link:hover {
+    text-decoration: underline;
+}
+
+.history-platforms {
+    font-size: 0.76rem;
+    color: #64748b;
+    margin: 2px 0 0;
+}
+
+@media (max-width: 480px) {
+    .platform-grid {
+        grid-template-columns: 1fr;
+    }
+}
