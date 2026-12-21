@@ -18,6 +18,12 @@ const lbcPriceEl = document.getElementById('lbc-price');
 const lbcLinkEl = document.getElementById('lbc-link');
 const vintedPriceEl = document.getElementById('vinted-price');
 const vintedLinkEl = document.getElementById('vinted-link');
+const adviceBox = document.getElementById('advice-box');
+const adviceTitle = document.getElementById('advice-title');
+const confidenceBadge = document.getElementById('confidence-badge');
+const adviceMain = document.getElementById('advice-main');
+const adviceSub = document.getElementById('advice-sub');
+const adviceTip = document.getElementById('advice-tip');
 const userContext = document.getElementById('user-context');
 const stepPill = document.getElementById('step-pill');
 const copyBtn = document.getElementById('copy-btn');
@@ -57,6 +63,47 @@ function showUploadError(message) {
 function clearUploadError() {
     uploadError.textContent = '';
     uploadError.classList.add('hidden');
+}
+
+function formatEuro(amount) {
+    return `${new Intl.NumberFormat('fr-FR').format(Math.round(amount))} €`;
+}
+
+function roundPrice(value) {
+    if (value < 20) return Math.max(1, Math.round(value));
+    if (value < 100) return Math.round(value / 5) * 5;
+    if (value < 500) return Math.round(value / 10) * 10;
+    if (value < 2000) return Math.round(value / 25) * 25;
+    if (value < 10000) return Math.round(value / 50) * 50;
+    return Math.round(value / 100) * 100;
+}
+
+function parseRangeFromText(text) {
+    if (!text) return null;
+    const parts = text.split(/(?:[-–—]|\s+à\s+)/i);
+    const nums = parts
+        .map((p) => {
+            const normalized = p.replace(/[\s\u00a0\u202f]/g, '');
+            const matches = normalized.match(/\d+(?:[.,]\d+)?/g);
+            if (!matches) return null;
+            const raw = matches[0].replace(/\.(?=\d{3}(?:\D|$))/g, '').replace(',', '.');
+            const n = parseFloat(raw);
+            return Number.isFinite(n) && n > 0 ? n : null;
+        })
+        .filter((n) => n !== null);
+    if (nums.length >= 2) {
+        return { min: Math.min(...nums), max: Math.max(...nums) };
+    }
+    return null;
+}
+
+function isWideRange(range, confidence) {
+    if (confidence === 'Faible') return true;
+    if (!range || range.min <= 0) return false;
+    const spread = range.max - range.min;
+    const ratio = spread / range.min;
+    if (spread >= 500 && ratio >= 0.25) return true;
+    return ratio >= 0.35;
 }
 
 function resizeImage(file, maxSize, quality) {
@@ -172,6 +219,7 @@ function resetScreen() {
     finalResult.classList.add('hidden');
     finalResult.classList.remove('is-error');
     priceDisplay.classList.remove('is-error');
+    if (adviceBox) adviceBox.classList.add('hidden');
     newBtn.classList.add('hidden');
     estimateBtnLabel.textContent = 'Estimer cet objet';
     estimateBtn.classList.remove('hidden');
@@ -209,7 +257,7 @@ function startLoadingMessages() {
     const messages = [
         'Identification de la marque et du modèle',
         'Analyse des tendances globales, Leboncoin et Vinted',
-        'Calcul des fourchettes de prix'
+        'Calcul du prix de mise en vente conseillé'
     ];
     let i = 0;
     loadingSub.textContent = messages[0];
@@ -233,7 +281,97 @@ function setPlatformCard(priceEl, linkEl, value, searchUrl) {
     }
 }
 
-function showResult({ name, global, leboncoin, vinted }) {
+function renderAdvice({ global, suggestedPrice, confidence, tip }) {
+    if (!adviceBox) return;
+
+    const range = parseRangeFromText(global);
+    if (!suggestedPrice && !range) {
+        adviceBox.classList.add('hidden');
+        return;
+    }
+
+    const baseConf = confidence || 'Moyenne';
+    const wide = isWideRange(range, baseConf);
+    const displayConf = wide && baseConf === 'Élevée' ? 'Moyenne' : baseConf;
+
+    adviceBox.classList.toggle('is-wide', wide);
+    adviceTitle.textContent = wide ? 'Estimation large' : 'Conseil de mise en vente';
+
+    confidenceBadge.className = 'confidence-badge';
+    if (displayConf === 'Élevée') {
+        confidenceBadge.classList.add('is-high');
+    } else if (displayConf === 'Faible') {
+        confidenceBadge.classList.add('is-low');
+    } else {
+        confidenceBadge.classList.add('is-medium');
+    }
+    confidenceBadge.textContent = `Confiance\u00a0: ${displayConf}`;
+
+    adviceMain.replaceChildren();
+    adviceSub.replaceChildren();
+    adviceTip.replaceChildren();
+
+    if (wide) {
+        if (suggestedPrice) {
+            const strong = document.createElement('strong');
+            strong.textContent = formatEuro(suggestedPrice);
+            adviceMain.append('Repère provisoire autour de ', strong, '.');
+        } else {
+            adviceMain.textContent = 'La fourchette est trop large pour fixer un prix unique.';
+        }
+
+        if (range) {
+            adviceSub.textContent = `Écart constaté\u00a0: ${formatEuro(range.max - range.min)}. Évitez de fixer le prix uniquement sur ce repère.`;
+        } else {
+            adviceSub.textContent = "Ajoutez plus de détails avant de fixer votre prix d'annonce.";
+        }
+        adviceSub.classList.remove('hidden');
+
+        adviceTip.textContent = tip
+            ? `Pour affiner (champ Précisions)\u00a0: ${tip}.`
+            : "Pour affiner\u00a0: ajoutez l'année, la version ou l'état exact dans le champ Précisions.";
+        adviceTip.classList.remove('hidden');
+    } else {
+        const strongMain = document.createElement('strong');
+        strongMain.textContent = formatEuro(suggestedPrice);
+        adviceMain.append('Vous pouvez proposer cet objet autour de ', strongMain, '.');
+
+        if (suggestedPrice >= 5) {
+            let fastPrice = roundPrice(suggestedPrice * 0.9);
+            let negoPrice = roundPrice(suggestedPrice * 1.1);
+            if (fastPrice >= suggestedPrice) fastPrice = Math.max(1, suggestedPrice - 1);
+            if (negoPrice <= suggestedPrice) negoPrice = suggestedPrice + 1;
+
+            const strongNego = document.createElement('strong');
+            strongNego.textContent = formatEuro(negoPrice);
+            const strongFast = document.createElement('strong');
+            strongFast.textContent = formatEuro(fastPrice);
+
+            adviceSub.append(
+                'Afficher à ',
+                strongNego,
+                ' (marge de négo) ou ',
+                strongFast,
+                ' pour vendre vite.'
+            );
+            adviceSub.classList.remove('hidden');
+        } else {
+            adviceSub.classList.add('hidden');
+        }
+
+        if (tip && displayConf !== 'Élevée') {
+            adviceTip.textContent = `Pour affiner (champ Précisions)\u00a0: ${tip}.`;
+            adviceTip.classList.remove('hidden');
+        } else {
+            adviceTip.classList.add('hidden');
+        }
+    }
+
+    adviceBox.classList.remove('hidden');
+}
+
+function showResult(result) {
+    const { name, global, leboncoin, vinted } = result;
     clearInterval(loadingTimer);
     loading.classList.add('hidden');
     objectNameEl.textContent = name;
@@ -259,6 +397,8 @@ function showResult({ name, global, leboncoin, vinted }) {
     );
     platformGrid.classList.remove('hidden');
 
+    renderAdvice(result);
+
     resetCopyButton();
     finalResult.classList.remove('hidden');
     estimateBtn.classList.add('hidden');
@@ -273,6 +413,7 @@ function showError(message) {
         .querySelectorAll('.result-label, .result-divider, .copy-btn, .disclaimer, .object-name')
         .forEach((el) => el.classList.add('hidden'));
     platformGrid.classList.add('hidden');
+    if (adviceBox) adviceBox.classList.add('hidden');
     priceDisplay.textContent = message;
     priceDisplay.classList.add('is-error');
     finalResult.classList.remove('hidden');
@@ -345,7 +486,10 @@ estimateBtn.addEventListener('click', async () => {
             name: data.name,
             global: globalPrice,
             leboncoin: data.leboncoin || null,
-            vinted: data.vinted || null
+            vinted: data.vinted || null,
+            suggestedPrice: typeof data.suggestedPrice === 'number' ? data.suggestedPrice : null,
+            confidence: data.confidence || 'Moyenne',
+            tip: data.tip || null
         };
 
         lastResult = result;
@@ -388,14 +532,17 @@ async function copyText(text) {
 copyBtn.addEventListener('click', async () => {
     if (!lastResult) return;
     try {
-        const text = [
+        const lines = [
             lastResult.name,
             `Global : ${lastResult.global}`,
             `Leboncoin : ${lastResult.leboncoin || 'Non adapté'}`,
-            `Vinted : ${lastResult.vinted || 'Non adapté'}`,
-            '(estimation indicative EstiMate)'
-        ].join('\n');
-        await copyText(text);
+            `Vinted : ${lastResult.vinted || 'Non adapté'}`
+        ];
+        if (lastResult.suggestedPrice) {
+            lines.push(`Prix conseillé : ~${formatEuro(lastResult.suggestedPrice)} (confiance : ${lastResult.confidence || 'Moyenne'})`);
+        }
+        lines.push('(estimation indicative EstiMate)');
+        await copyText(lines.join('\n'));
         copyBtn.classList.add('copied');
         copyLabel.textContent = 'Copié !';
     } catch {
@@ -467,6 +614,7 @@ function renderHistory() {
         const parts = [];
         if (item.leboncoin) parts.push(`LBC : ${item.leboncoin}`);
         if (item.vinted) parts.push(`Vinted : ${item.vinted}`);
+        if (typeof item.suggestedPrice === 'number') parts.push(`Conseil : ~${formatEuro(item.suggestedPrice)}`);
         if (parts.length > 0) {
             const platforms = document.createElement('p');
             platforms.className = 'history-platforms';
