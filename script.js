@@ -13,6 +13,11 @@ const loadingSub = document.getElementById('loading-sub');
 const finalResult = document.getElementById('final-result');
 const objectNameEl = document.getElementById('object-name');
 const priceDisplay = document.getElementById('price-display');
+const platformGrid = document.getElementById('platform-grid');
+const lbcPriceEl = document.getElementById('lbc-price');
+const lbcLinkEl = document.getElementById('lbc-link');
+const vintedPriceEl = document.getElementById('vinted-price');
+const vintedLinkEl = document.getElementById('vinted-link');
 const userContext = document.getElementById('user-context');
 const stepPill = document.getElementById('step-pill');
 const copyBtn = document.getElementById('copy-btn');
@@ -203,8 +208,8 @@ chips.forEach((chip) => {
 function startLoadingMessages() {
     const messages = [
         'Identification de la marque et du modèle',
-        'Recherche des annonces comparables',
-        'Calcul de la fourchette de prix'
+        'Analyse des tendances globales, Leboncoin et Vinted',
+        'Calcul des fourchettes de prix'
     ];
     let i = 0;
     loadingSub.textContent = messages[0];
@@ -215,7 +220,20 @@ function startLoadingMessages() {
     }, 2500);
 }
 
-function showResult(name, price) {
+function setPlatformCard(priceEl, linkEl, value, searchUrl) {
+    if (value) {
+        priceEl.textContent = value;
+        priceEl.classList.remove('is-na');
+        linkEl.href = searchUrl;
+        linkEl.classList.remove('hidden');
+    } else {
+        priceEl.textContent = 'Non adapté';
+        priceEl.classList.add('is-na');
+        linkEl.classList.add('hidden');
+    }
+}
+
+function showResult({ name, global, leboncoin, vinted }) {
     clearInterval(loadingTimer);
     loading.classList.add('hidden');
     objectNameEl.textContent = name;
@@ -223,8 +241,24 @@ function showResult(name, price) {
     finalResult
         .querySelectorAll('.result-label, .result-divider, .copy-btn, .disclaimer, .object-name')
         .forEach((el) => el.classList.remove('hidden'));
-    priceDisplay.textContent = price;
+    priceDisplay.textContent = global;
     priceDisplay.classList.remove('is-error');
+
+    const query = encodeURIComponent(name);
+    setPlatformCard(
+        lbcPriceEl,
+        lbcLinkEl,
+        leboncoin,
+        `https://www.leboncoin.fr/recherche?text=${query}`
+    );
+    setPlatformCard(
+        vintedPriceEl,
+        vintedLinkEl,
+        vinted,
+        `https://www.vinted.fr/catalog?search_text=${query}`
+    );
+    platformGrid.classList.remove('hidden');
+
     resetCopyButton();
     finalResult.classList.remove('hidden');
     estimateBtn.classList.add('hidden');
@@ -238,6 +272,7 @@ function showError(message) {
     finalResult
         .querySelectorAll('.result-label, .result-divider, .copy-btn, .disclaimer, .object-name')
         .forEach((el) => el.classList.add('hidden'));
+    platformGrid.classList.add('hidden');
     priceDisplay.textContent = message;
     priceDisplay.classList.add('is-error');
     finalResult.classList.remove('hidden');
@@ -300,14 +335,22 @@ estimateBtn.addEventListener('click', async () => {
             return;
         }
 
-        if (!data.name || !data.price) {
+        const globalPrice = data.global || data.price;
+        if (!data.name || !globalPrice) {
             showError("Erreur d'analyse. Essayez avec une photo plus nette.");
             return;
         }
 
-        lastResult = { name: data.name, price: data.price };
-        showResult(data.name, data.price);
-        saveToHistory({ name: data.name, price: data.price, thumbnail, date: Date.now() });
+        const result = {
+            name: data.name,
+            global: globalPrice,
+            leboncoin: data.leboncoin || null,
+            vinted: data.vinted || null
+        };
+
+        lastResult = result;
+        showResult(result);
+        saveToHistory({ ...result, price: globalPrice, thumbnail, date: Date.now() });
     } catch (error) {
         if (error.name === 'AbortError' || controller.signal.aborted) return;
         showError('Erreur : ' + error.message);
@@ -345,7 +388,14 @@ async function copyText(text) {
 copyBtn.addEventListener('click', async () => {
     if (!lastResult) return;
     try {
-        await copyText(`${lastResult.name} : ${lastResult.price} (estimation EstiMate)`);
+        const text = [
+            lastResult.name,
+            `Global : ${lastResult.global}`,
+            `Leboncoin : ${lastResult.leboncoin || 'Non adapté'}`,
+            `Vinted : ${lastResult.vinted || 'Non adapté'}`,
+            '(estimation indicative EstiMate)'
+        ].join('\n');
+        await copyText(text);
         copyBtn.classList.add('copied');
         copyLabel.textContent = 'Copié !';
     } catch {
@@ -414,9 +464,19 @@ function renderHistory() {
         date.textContent = formatDate(item.date);
         info.append(name, date);
 
+        const parts = [];
+        if (item.leboncoin) parts.push(`LBC : ${item.leboncoin}`);
+        if (item.vinted) parts.push(`Vinted : ${item.vinted}`);
+        if (parts.length > 0) {
+            const platforms = document.createElement('p');
+            platforms.className = 'history-platforms';
+            platforms.textContent = parts.join(' · ');
+            info.appendChild(platforms);
+        }
+
         const price = document.createElement('span');
         price.className = 'history-price';
-        price.textContent = item.price;
+        price.textContent = item.global || item.price;
 
         li.append(thumb, info, price);
         historyList.appendChild(li);
