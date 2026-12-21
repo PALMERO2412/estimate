@@ -121,9 +121,23 @@
                         <span class="result-label">Objet reconnu</span>
                         <h3 class="object-name" id="object-name">—</h3>
                         <div class="result-divider"></div>
-                        <span class="result-label">Valeur estimée</span>
+                        <span class="result-label">Estimation globale (occasion FR)</span>
                         <p class="price" id="price-display">-- €</p>
-                        <p class="disclaimer">Fourchette générée par analyse visuelle et estimation IA du marché de l'occasion en France.</p>
+
+                        <div class="platform-grid" id="platform-grid">
+                            <div class="platform-card">
+                                <span class="platform-name">Leboncoin</span>
+                                <p class="platform-price" id="lbc-price">—</p>
+                                <a id="lbc-link" class="platform-link" href="https://www.leboncoin.fr/" target="_blank" rel="noopener noreferrer">Voir les annonces →</a>
+                            </div>
+                            <div class="platform-card">
+                                <span class="platform-name">Vinted</span>
+                                <p class="platform-price" id="vinted-price">—</p>
+                                <a id="vinted-link" class="platform-link" href="https://www.vinted.fr/" target="_blank" rel="noopener noreferrer">Voir les annonces →</a>
+                            </div>
+                        </div>
+
+                        <p class="disclaimer">Fourchettes indicatives par plateforme (estimation IA sans relevé en temps réel). Cliquez sur un lien pour vérifier les annonces.</p>
                         <button type="button" class="copy-btn" id="copy-btn">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
                             <span id="copy-label">Copier le résultat</span>
