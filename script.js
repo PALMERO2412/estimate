@@ -654,3 +654,41 @@ if (openLegalBtn && legalModal && closeLegalBtn) {
 }
 
 renderHistory();
+
+// ---------- Thème clair / sombre ----------
+const THEME_KEY = 'estimate-theme';
+const themeToggleBtn = document.getElementById('theme-toggle');
+const themeColorMeta = document.querySelector('meta[name="theme-color"]');
+
+function applyTheme(theme) {
+    const isDark = theme === 'dark';
+    if (isDark) {
+        document.documentElement.setAttribute('data-theme', 'dark');
+    } else {
+        document.documentElement.removeAttribute('data-theme');
+    }
+    if (themeColorMeta) {
+        themeColorMeta.setAttribute('content', isDark ? '#090A12' : '#FBFAF8');
+    }
+    if (themeToggleBtn) {
+        const label = isDark ? 'Passer en mode clair' : 'Passer en mode sombre';
+        themeToggleBtn.setAttribute('aria-label', label);
+        themeToggleBtn.setAttribute('title', label);
+        themeToggleBtn.setAttribute('aria-pressed', String(isDark));
+    }
+}
+
+if (themeToggleBtn) {
+    const currentTheme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+    applyTheme(currentTheme);
+
+    themeToggleBtn.addEventListener('click', () => {
+        const nextTheme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        applyTheme(nextTheme);
+        try {
+            localStorage.setItem(THEME_KEY, nextTheme);
+        } catch {
+            // Stockage indisponible
+        }
+    });
+}
