@@ -3,7 +3,12 @@ const fileInput = document.getElementById('file-input');
 const uploadBox = document.getElementById('upload-box');
 const uploadError = document.getElementById('upload-error');
 const previewContainer = document.getElementById('preview-container');
+const previewFrame = document.getElementById('preview-frame');
+const previewZoomBtn = document.getElementById('preview-zoom-btn');
 const imagePreview = document.getElementById('image-preview');
+const imageModal = document.getElementById('image-modal');
+const imageModalImg = document.getElementById('image-modal-img');
+const closeImageModalBtn = document.getElementById('close-image-modal');
 const resetBtn = document.getElementById('reset-btn');
 const estimateBtn = document.getElementById('estimate-btn');
 const estimateBtnLabel = document.getElementById('estimate-btn-label');
@@ -11,6 +16,7 @@ const resultContainer = document.getElementById('result-container');
 const loading = document.getElementById('loading');
 const loadingSub = document.getElementById('loading-sub');
 const finalResult = document.getElementById('final-result');
+const historyOriginBadge = document.getElementById('history-origin-badge');
 const objectNameEl = document.getElementById('object-name');
 const priceDisplay = document.getElementById('price-display');
 const platformGrid = document.getElementById('platform-grid');
@@ -22,9 +28,18 @@ const adviceBox = document.getElementById('advice-box');
 const adviceTitle = document.getElementById('advice-title');
 const confidenceBadge = document.getElementById('confidence-badge');
 const adviceMain = document.getElementById('advice-main');
+const priceGauge = document.getElementById('price-gauge');
+const gaugeRangeFill = document.getElementById('gauge-range-fill');
+const gaugeMarkerFast = document.getElementById('gauge-marker-fast');
+const gaugeMarkerMid = document.getElementById('gauge-marker-mid');
+const gaugeMarkerNego = document.getElementById('gauge-marker-nego');
+const gaugeMinLabel = document.getElementById('gauge-min-label');
+const gaugeMaxLabel = document.getElementById('gauge-max-label');
 const adviceSub = document.getElementById('advice-sub');
 const adviceTip = document.getElementById('advice-tip');
 const userContext = document.getElementById('user-context');
+const clearContextBtn = document.getElementById('clear-context');
+const charCount = document.getElementById('char-count');
 const stepPill = document.getElementById('step-pill');
 const copyBtn = document.getElementById('copy-btn');
 const copyLabel = document.getElementById('copy-label');
@@ -48,7 +63,11 @@ let selectedFile = null;
 let previewUrl = null;
 let loadingTimer = null;
 let lastResult = null;
+let lastEstimatedContext = null;
+let hasActiveResult = false;
+let isViewingHistory = false;
 let currentController = null;
+let themeTransitionTimer = null;
 
 // ---------- Utilitaires ----------
 function setStep(n) {
@@ -106,6 +125,15 @@ function isWideRange(range, confidence) {
     return ratio >= 0.35;
 }
 
+function scrollToResult(force = false) {
+    if (!resultContainer) return;
+    if (!force && window.innerWidth > 900) return;
+    const block = window.innerWidth <= 900 ? 'start' : 'center';
+    requestAnimationFrame(() => {
+        resultContainer.scrollIntoView({ behavior: 'smooth', block });
+    });
+}
+
 function resizeImage(file, maxSize, quality) {
     return new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -146,6 +174,60 @@ function formatDate(ts) {
     });
 }
 
+// ---------- Champ Précisions + bouton Réestimer ----------
+function updateContextUI() {
+    const len = userContext.value.length;
+    if (charCount) charCount.textContent = `${len}/200`;
+    if (clearContextBtn) clearContextBtn.classList.toggle('hidden', len === 0);
+
+    const parts = userContext.value
+        .split(',')
+        .map((t) => t.trim().toLowerCase())
+        .filter(Boolean);
+    chips.forEach((chip) => {
+        chip.classList.toggle('active', parts.includes(chip.textContent.trim().toLowerCase()));
+    });
+
+    if (hasActiveResult && !isViewingHistory && selectedFile) {
+        const changed = userContext.value.trim() !== (lastEstimatedContext ?? '');
+        estimateBtn.classList.toggle('hidden', !changed);
+        estimateBtn.disabled = false;
+        estimateBtnLabel.textContent = changed ? 'Réestimer avec ces précisions' : 'Estimer cet objet';
+    }
+}
+
+userContext.addEventListener('input', updateContextUI);
+
+if (clearContextBtn) {
+    clearContextBtn.addEventListener('click', () => {
+        userContext.value = '';
+        updateContextUI();
+        userContext.focus();
+    });
+}
+
+// ---------- Visionneuse photo en grand ----------
+function openImageModal() {
+    if (!previewUrl || !imageModal || !imageModalImg) return;
+    imageModalImg.src = previewUrl;
+    if (typeof imageModal.showModal === 'function') {
+        imageModal.showModal();
+    }
+}
+
+if (previewZoomBtn && imageModal && closeImageModalBtn) {
+    previewZoomBtn.addEventListener('click', openImageModal);
+    closeImageModalBtn.addEventListener('click', () => imageModal.close());
+    imageModal.addEventListener('click', (e) => {
+        if (e.target === imageModal || e.target === imageModalImg) {
+            imageModal.close();
+        }
+    });
+    imageModal.addEventListener('close', () => {
+        if (imageModalImg) imageModalImg.removeAttribute('src');
+    });
+}
+
 // ---------- Sélection de la photo ----------
 function handleFile(file) {
     if (!file) return;
@@ -165,6 +247,10 @@ function handleFile(file) {
 
     clearUploadError();
     selectedFile = file;
+    hasActiveResult = false;
+    isViewingHistory = false;
+    lastEstimatedContext = null;
+    if (previewFrame) previewFrame.classList.remove('is-scanning');
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     previewUrl = URL.createObjectURL(file);
     imagePreview.src = previewUrl;
@@ -173,6 +259,7 @@ function handleFile(file) {
     resultContainer.classList.add('hidden');
     finalResult.classList.add('hidden');
     finalResult.classList.remove('is-error');
+    if (historyOriginBadge) historyOriginBadge.classList.add('hidden');
     newBtn.classList.add('hidden');
     estimateBtnLabel.textContent = 'Estimer cet objet';
     estimateBtn.classList.remove('hidden');
@@ -205,21 +292,29 @@ function resetScreen() {
     }
     clearInterval(loadingTimer);
     clearUploadError();
+    if (imageModal && imageModal.open) imageModal.close();
+    if (imageModalImg) imageModalImg.removeAttribute('src');
     fileInput.value = '';
     selectedFile = null;
     lastResult = null;
+    lastEstimatedContext = null;
+    hasActiveResult = false;
+    isViewingHistory = false;
+    if (previewFrame) previewFrame.classList.remove('is-scanning');
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     previewUrl = null;
     imagePreview.removeAttribute('src');
     userContext.value = '';
-    chips.forEach((c) => c.classList.remove('active'));
+    updateContextUI();
     uploadBox.classList.remove('hidden');
     previewContainer.classList.add('hidden');
     resultContainer.classList.add('hidden');
     finalResult.classList.add('hidden');
     finalResult.classList.remove('is-error');
+    if (historyOriginBadge) historyOriginBadge.classList.add('hidden');
     priceDisplay.classList.remove('is-error');
     if (adviceBox) adviceBox.classList.add('hidden');
+    if (priceGauge) priceGauge.classList.add('hidden');
     newBtn.classList.add('hidden');
     estimateBtnLabel.textContent = 'Estimer cet objet';
     estimateBtn.classList.remove('hidden');
@@ -239,16 +334,19 @@ newBtn.addEventListener('click', () => {
 // ---------- Raccourcis de précision ----------
 chips.forEach((chip) => {
     chip.addEventListener('click', () => {
-        chip.classList.toggle('active');
-        const chipLabels = [...chips].map((c) => c.textContent.toLowerCase());
-        const tags = [...chips]
-            .filter((c) => c.classList.contains('active'))
-            .map((c) => c.textContent.toLowerCase());
+        const willActivate = !chip.classList.contains('active');
+        const labelLower = chip.textContent.trim().toLowerCase();
+        const chipLabels = [...chips].map((c) => c.textContent.trim().toLowerCase());
+        const currentActive = [...chips]
+            .filter((c) => c.classList.contains('active') && c.textContent.trim().toLowerCase() !== labelLower)
+            .map((c) => c.textContent.trim().toLowerCase());
         const free = userContext.value
             .split(',')
             .map((t) => t.trim())
             .filter((t) => t && !chipLabels.includes(t.toLowerCase()));
-        userContext.value = [...tags, ...free].join(', ');
+        const nextActive = willActivate ? [...currentActive, labelLower] : currentActive;
+        userContext.value = [...free, ...nextActive].join(', ').slice(0, 200);
+        updateContextUI();
     });
 });
 
@@ -281,12 +379,45 @@ function setPlatformCard(priceEl, linkEl, value, searchUrl) {
     }
 }
 
+function renderGauge({ range, suggestedPrice, fastPrice, negoPrice, wide }) {
+    if (!priceGauge || !gaugeRangeFill || !gaugeMarkerFast || !gaugeMarkerMid || !gaugeMarkerNego) return;
+
+    if (wide || !suggestedPrice || suggestedPrice < 5 || !fastPrice || !negoPrice) {
+        priceGauge.classList.add('hidden');
+        return;
+    }
+
+    const rawMin = range ? Math.min(range.min, fastPrice) : Math.round(fastPrice * 0.9);
+    const rawMax = range ? Math.max(range.max, negoPrice) : Math.round(negoPrice * 1.1);
+    const span = rawMax - rawMin;
+
+    if (!(span > 0)) {
+        priceGauge.classList.add('hidden');
+        return;
+    }
+
+    const toPct = (v) => `${Math.max(0, Math.min(100, ((v - rawMin) / span) * 100)).toFixed(2)}%`;
+
+    gaugeRangeFill.style.left = toPct(fastPrice);
+    gaugeRangeFill.style.width = `${Math.max(0, Math.min(100, ((negoPrice - fastPrice) / span) * 100)).toFixed(2)}%`;
+    gaugeMarkerFast.style.left = toPct(fastPrice);
+    gaugeMarkerMid.style.left = toPct(suggestedPrice);
+    gaugeMarkerNego.style.left = toPct(negoPrice);
+    gaugeMarkerFast.title = `Vente rapide : ${formatEuro(fastPrice)}`;
+    gaugeMarkerMid.title = `Prix conseillé : ${formatEuro(suggestedPrice)}`;
+    gaugeMarkerNego.title = `Marge de négo : ${formatEuro(negoPrice)}`;
+    gaugeMinLabel.textContent = formatEuro(rawMin);
+    gaugeMaxLabel.textContent = formatEuro(rawMax);
+    priceGauge.classList.remove('hidden');
+}
+
 function renderAdvice({ global, suggestedPrice, confidence, tip }) {
     if (!adviceBox) return;
 
     const range = parseRangeFromText(global);
     if (!suggestedPrice && !range) {
         adviceBox.classList.add('hidden');
+        if (priceGauge) priceGauge.classList.add('hidden');
         return;
     }
 
@@ -310,6 +441,9 @@ function renderAdvice({ global, suggestedPrice, confidence, tip }) {
     adviceMain.replaceChildren();
     adviceSub.replaceChildren();
     adviceTip.replaceChildren();
+
+    let fastPrice = null;
+    let negoPrice = null;
 
     if (wide) {
         if (suggestedPrice) {
@@ -337,8 +471,8 @@ function renderAdvice({ global, suggestedPrice, confidence, tip }) {
         adviceMain.append('Vous pouvez proposer cet objet autour de ', strongMain, '.');
 
         if (suggestedPrice >= 5) {
-            let fastPrice = roundPrice(suggestedPrice * 0.9);
-            let negoPrice = roundPrice(suggestedPrice * 1.1);
+            fastPrice = roundPrice(suggestedPrice * 0.9);
+            negoPrice = roundPrice(suggestedPrice * 1.1);
             if (fastPrice >= suggestedPrice) fastPrice = Math.max(1, suggestedPrice - 1);
             if (negoPrice <= suggestedPrice) negoPrice = suggestedPrice + 1;
 
@@ -367,13 +501,22 @@ function renderAdvice({ global, suggestedPrice, confidence, tip }) {
         }
     }
 
+    renderGauge({ range, suggestedPrice, fastPrice, negoPrice, wide });
     adviceBox.classList.remove('hidden');
 }
 
-function showResult(result) {
+function showResult(result, options = {}) {
+    const fromHistory = Boolean(options.fromHistory);
     const { name, global, leboncoin, vinted } = result;
     clearInterval(loadingTimer);
+    if (previewFrame) previewFrame.classList.remove('is-scanning');
     loading.classList.add('hidden');
+    resultContainer.classList.remove('hidden');
+
+    if (historyOriginBadge) {
+        historyOriginBadge.classList.toggle('hidden', !fromHistory);
+    }
+
     objectNameEl.textContent = name;
     finalResult.classList.remove('is-error');
     finalResult
@@ -398,22 +541,44 @@ function showResult(result) {
     platformGrid.classList.remove('hidden');
 
     renderAdvice(result);
-
     resetCopyButton();
     finalResult.classList.remove('hidden');
-    estimateBtn.classList.add('hidden');
+
+    hasActiveResult = true;
+    isViewingHistory = fromHistory;
+
+    if (fromHistory) {
+        if (selectedFile) {
+            estimateBtnLabel.textContent = 'Estimer la photo importée';
+            estimateBtn.classList.remove('hidden');
+            estimateBtn.disabled = false;
+        } else {
+            estimateBtn.classList.add('hidden');
+        }
+    } else {
+        lastEstimatedContext = userContext.value.trim();
+        estimateBtn.classList.add('hidden');
+        updateContextUI();
+    }
+
     newBtn.classList.remove('hidden');
+    scrollToResult(fromHistory);
 }
 
 function showError(message) {
     clearInterval(loadingTimer);
+    if (previewFrame) previewFrame.classList.remove('is-scanning');
     loading.classList.add('hidden');
+    hasActiveResult = false;
+    isViewingHistory = false;
+    if (historyOriginBadge) historyOriginBadge.classList.add('hidden');
     finalResult.classList.add('is-error');
     finalResult
         .querySelectorAll('.result-label, .result-divider, .copy-btn, .disclaimer, .object-name')
         .forEach((el) => el.classList.add('hidden'));
     platformGrid.classList.add('hidden');
     if (adviceBox) adviceBox.classList.add('hidden');
+    if (priceGauge) priceGauge.classList.add('hidden');
     priceDisplay.textContent = message;
     priceDisplay.classList.add('is-error');
     finalResult.classList.remove('hidden');
@@ -421,6 +586,7 @@ function showError(message) {
     estimateBtn.classList.remove('hidden');
     estimateBtn.disabled = false;
     newBtn.classList.add('hidden');
+    scrollToResult();
 }
 
 // ---------- Estimation ----------
@@ -432,12 +598,16 @@ estimateBtn.addEventListener('click', async () => {
     const controller = new AbortController();
     currentController = controller;
 
+    const sentContext = userContext.value;
+
     resultContainer.classList.remove('hidden');
     loading.classList.remove('hidden');
     finalResult.classList.add('hidden');
     newBtn.classList.add('hidden');
     estimateBtn.disabled = true;
+    if (previewFrame) previewFrame.classList.add('is-scanning');
     startLoadingMessages();
+    scrollToResult();
 
     try {
         const [resized, thumbnail] = await Promise.all([
@@ -454,7 +624,7 @@ estimateBtn.addEventListener('click', async () => {
             signal: controller.signal,
             body: JSON.stringify({
                 imageBase64: resizedBase64,
-                userContext: userContext.value
+                userContext: sentContext
             })
         });
         if (controller.signal.aborted) return;
@@ -493,14 +663,21 @@ estimateBtn.addEventListener('click', async () => {
         };
 
         lastResult = result;
-        showResult(result);
-        saveToHistory({ ...result, price: globalPrice, thumbnail, date: Date.now() });
+        showResult(result, { fromHistory: false });
+        saveToHistory({
+            id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            ...result,
+            price: globalPrice,
+            thumbnail,
+            date: Date.now()
+        });
     } catch (error) {
         if (error.name === 'AbortError' || controller.signal.aborted) return;
         showError('Erreur : ' + error.message);
     } finally {
         if (currentController === controller) {
             currentController = null;
+            if (previewFrame) previewFrame.classList.remove('is-scanning');
         }
     }
 });
@@ -562,8 +739,7 @@ function loadHistory() {
     }
 }
 
-function saveToHistory(entry) {
-    const items = [entry, ...loadHistory()].slice(0, HISTORY_MAX);
+function writeHistory(items) {
     try {
         localStorage.setItem(HISTORY_KEY, JSON.stringify(items));
     } catch {
@@ -576,7 +752,39 @@ function saveToHistory(entry) {
             // Stockage indisponible
         }
     }
+}
+
+function saveToHistory(entry) {
+    const items = [entry, ...loadHistory()].slice(0, HISTORY_MAX);
+    writeHistory(items);
     renderHistory();
+}
+
+function deleteHistoryAt(index) {
+    const items = loadHistory();
+    items.splice(index, 1);
+    writeHistory(items);
+    renderHistory();
+}
+
+function openHistoryItem(item) {
+    const globalPrice = item.global || item.price;
+    if (!item.name || !globalPrice) return;
+    if (currentController) {
+        currentController.abort();
+        currentController = null;
+    }
+    const result = {
+        name: item.name,
+        global: globalPrice,
+        leboncoin: item.leboncoin || null,
+        vinted: item.vinted || null,
+        suggestedPrice: typeof item.suggestedPrice === 'number' ? item.suggestedPrice : null,
+        confidence: item.confidence || 'Moyenne',
+        tip: item.tip || null
+    };
+    lastResult = result;
+    showResult(result, { fromHistory: true });
 }
 
 function renderHistory() {
@@ -585,9 +793,15 @@ function renderHistory() {
     historySection.classList.toggle('hidden', items.length === 0);
     navHistory.classList.toggle('hidden', items.length === 0);
 
-    items.forEach((item) => {
+    items.forEach((item, index) => {
         const li = document.createElement('li');
         li.className = 'history-item';
+
+        const selectBtn = document.createElement('button');
+        selectBtn.type = 'button';
+        selectBtn.className = 'history-select';
+        selectBtn.setAttribute('aria-label', `Rouvrir l'estimation : ${item.name}`);
+        selectBtn.addEventListener('click', () => openHistoryItem(item));
 
         let thumb;
         if (item.thumbnail && item.thumbnail.startsWith('data:image/')) {
@@ -626,7 +840,17 @@ function renderHistory() {
         price.className = 'history-price';
         price.textContent = item.global || item.price;
 
-        li.append(thumb, info, price);
+        selectBtn.append(thumb, info, price);
+
+        const deleteBtn = document.createElement('button');
+        deleteBtn.type = 'button';
+        deleteBtn.className = 'history-delete';
+        deleteBtn.textContent = '×';
+        deleteBtn.setAttribute('aria-label', `Supprimer ${item.name} de l'historique`);
+        deleteBtn.title = 'Supprimer';
+        deleteBtn.addEventListener('click', () => deleteHistoryAt(index));
+
+        li.append(selectBtn, deleteBtn);
         historyList.appendChild(li);
     });
 }
@@ -652,8 +876,6 @@ if (openLegalBtn && legalModal && closeLegalBtn) {
         if (e.target === legalModal) legalModal.close();
     });
 }
-
-renderHistory();
 
 // ---------- Thème clair / sombre ----------
 const THEME_KEY = 'estimate-theme';
@@ -683,7 +905,16 @@ if (themeToggleBtn) {
     applyTheme(currentTheme);
 
     themeToggleBtn.addEventListener('click', () => {
-        const nextTheme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        const root = document.documentElement;
+        const nextTheme = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (!reduceMotion) {
+            root.classList.add('theme-transition');
+            clearTimeout(themeTransitionTimer);
+            themeTransitionTimer = setTimeout(() => {
+                root.classList.remove('theme-transition');
+            }, 320);
+        }
         applyTheme(nextTheme);
         try {
             localStorage.setItem(THEME_KEY, nextTheme);
@@ -692,3 +923,6 @@ if (themeToggleBtn) {
         }
     });
 }
+
+updateContextUI();
+renderHistory();
