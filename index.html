@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
-<meta name="theme-color" content="#FBFAF8">
+    <meta name="theme-color" content="#FBFAF8">
     <script>
         (function () {
             try {
@@ -113,8 +113,14 @@
 
                 <!-- Zone d'aperçu de l'image (cachée par défaut) -->
                 <div id="preview-container" class="hidden">
-                    <div class="preview-frame">
-                        <img id="image-preview" src="" alt="Aperçu de votre objet">
+                    <div class="preview-frame" id="preview-frame">
+                        <button type="button" class="preview-zoom-btn" id="preview-zoom-btn" aria-label="Voir la photo en entier">
+                            <img id="image-preview" src="" alt="Aperçu de votre objet">
+                            <span class="zoom-hint" aria-hidden="true">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/><path d="M11 8v6M8 11h6"/></svg>
+                                Agrandir
+                            </span>
+                        </button>
                         <button id="reset-btn" class="secondary-btn" type="button">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
                             Changer la photo
@@ -124,8 +130,14 @@
 
                 <!-- Champ optionnel -->
                 <div class="input-group">
-                    <label for="user-context">Précisions <span>(optionnel)</span></label>
-                    <input type="text" id="user-context" maxlength="200" placeholder="Ex : rayé, neuf, année 2021, avec boîte…">
+                    <div class="label-row">
+                        <label for="user-context">Précisions <span>(optionnel)</span></label>
+                        <span class="char-count" id="char-count">0/200</span>
+                    </div>
+                    <div class="input-wrap">
+                        <input type="text" id="user-context" maxlength="200" placeholder="Ex : rayé, neuf, année 2021, avec boîte…">
+                        <button type="button" id="clear-context" class="input-clear hidden" aria-label="Effacer les précisions" title="Effacer">×</button>
+                    </div>
                     <div class="chips" id="chips">
                         <button type="button" class="chip">Neuf</button>
                         <button type="button" class="chip">Très bon état</button>
@@ -143,14 +155,27 @@
                 <!-- Zone de résultat (cachée par défaut) -->
                 <div id="result-container" class="hidden" aria-live="polite">
                     <div id="loading" class="hidden">
-                        <div class="spinner"></div>
-                        <div>
-                            <p class="loading-title">Analyse de l'objet par l'IA…</p>
-                            <p class="loading-sub" id="loading-sub">Identification de la marque et du modèle</p>
+                        <div class="loading-head">
+                            <span class="pulse-dot" aria-hidden="true"></span>
+                            <div>
+                                <p class="loading-title">Analyse de l'objet par l'IA…</p>
+                                <p class="loading-sub" id="loading-sub">Identification de la marque et du modèle</p>
+                            </div>
+                        </div>
+                        <div class="skeleton-body" aria-hidden="true">
+                            <span class="skel skel-label"></span>
+                            <span class="skel skel-title"></span>
+                            <span class="skel skel-price"></span>
+                            <div class="skel-grid">
+                                <span class="skel skel-card"></span>
+                                <span class="skel skel-card"></span>
+                            </div>
+                            <span class="skel skel-advice"></span>
                         </div>
                     </div>
 
                     <div id="final-result" class="hidden">
+                        <span class="history-origin-badge hidden" id="history-origin-badge">Issu de l'historique</span>
                         <span class="result-label">Objet reconnu</span>
                         <h3 class="object-name" id="object-name">—</h3>
                         <div class="result-divider"></div>
@@ -169,15 +194,36 @@
                                 <a id="vinted-link" class="platform-link" href="https://www.vinted.fr/" target="_blank" rel="noopener noreferrer">Voir les annonces →</a>
                             </div>
                         </div>
-<div class="advice-box hidden" id="advice-box">
+
+                        <div class="advice-box hidden" id="advice-box">
                             <div class="advice-head">
                                 <span class="advice-title" id="advice-title">Conseil de mise en vente</span>
                                 <span class="confidence-badge" id="confidence-badge">Confiance&nbsp;: Moyenne</span>
                             </div>
                             <p class="advice-main" id="advice-main"></p>
+                            <div class="price-gauge hidden" id="price-gauge">
+                                <div class="price-gauge-track-wrap">
+                                    <div class="price-gauge-track">
+                                        <div class="price-gauge-fill" id="gauge-range-fill"></div>
+                                        <span class="gauge-marker is-fast" id="gauge-marker-fast"></span>
+                                        <span class="gauge-marker is-mid" id="gauge-marker-mid"></span>
+                                        <span class="gauge-marker is-nego" id="gauge-marker-nego"></span>
+                                    </div>
+                                </div>
+                                <div class="price-gauge-bounds">
+                                    <span id="gauge-min-label"></span>
+                                    <span id="gauge-max-label"></span>
+                                </div>
+                                <div class="price-gauge-legend" aria-hidden="true">
+                                    <span class="gauge-leg"><i class="dot-fast"></i>Rapide</span>
+                                    <span class="gauge-leg"><i class="dot-mid"></i>Conseillé</span>
+                                    <span class="gauge-leg"><i class="dot-nego"></i>Négo</span>
+                                </div>
+                            </div>
                             <p class="advice-sub hidden" id="advice-sub"></p>
                             <p class="advice-tip hidden" id="advice-tip"></p>
                         </div>
+
                         <p class="disclaimer">Fourchettes indicatives par plateforme (estimation IA sans relevé en temps réel). Cliquez sur un lien pour vérifier les annonces.</p>
                         <button type="button" class="copy-btn" id="copy-btn">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
@@ -281,7 +327,7 @@
             <div class="faq">
                 <details>
                     <summary>Comment l'estimation est-elle calculée&nbsp;?</summary>
-                    <p>L'IA identifie l'objet sur la photo (marque, modèle, état apparent), puis estime une fourchette réaliste à partir de ses connaissances du marché de l'occasion en France.</p>               
+                    <p>L'IA identifie l'objet sur la photo (marque, modèle, état apparent), puis estime une fourchette réaliste à partir de ses connaissances du marché de l'occasion en France.</p>
                 </details>
                 <details>
                     <summary>Est-ce vraiment gratuit&nbsp;?</summary>
@@ -307,11 +353,11 @@
             <div class="section-head">
                 <span class="eyebrow">Vos recherches</span>
                 <h2>Historique des <em>estimations</em></h2>
-                <p>Vos 5 dernières estimations, enregistrées uniquement sur cet appareil.</p>
+                <p>Vos 5 dernières estimations, enregistrées uniquement sur cet appareil. Cliquez sur une ligne pour la rouvrir.</p>
             </div>
             <ul class="history-list" id="history-list"></ul>
             <div class="history-actions">
-                <button type="button" class="link-btn" id="clear-history">Effacer l'historique</button>
+                <button type="button" class="link-btn" id="clear-history">Tout effacer</button>
             </div>
         </section>
 
@@ -348,6 +394,12 @@
         <p><strong>Données et confidentialité (RGPD)&nbsp;:</strong> les photos sont redimensionnées dans votre navigateur (ce qui limite la conservation des métadonnées) puis transmises temporairement à l'API Google Gemini afin de générer l'estimation. EstiMate ne les stocke sur aucun serveur. Évitez de photographier des visages, plaques d'immatriculation ou documents personnels. L'historique reste enregistré uniquement dans le stockage local (<em>localStorage</em>) de votre navigateur, sans cookie de suivi ni mesure d'audience. Le site charge des polices via Google Fonts et s'appuie sur Vercel pour les requêtes techniques, ce qui peut impliquer le traitement technique de votre adresse IP hors de l'Union européenne. Pour toute question relative à vos données, utilisez l'adresse de contact ci-dessus ; en cas de désaccord, vous pouvez saisir la CNIL (cnil.fr).</p>
         <p><strong>Responsabilité&nbsp;:</strong> les estimations et conseils de mise en vente sont générés automatiquement par une intelligence artificielle à titre purement indicatif. Ils ne constituent ni un relevé de prix en temps réel ni une expertise certifiée.</p>
         <p><strong>Marques et propriété intellectuelle&nbsp;:</strong> EstiMate est un projet indépendant et n'est ni affilié, ni sponsorisé, ni approuvé par Leboncoin, Vinted ou Google. Les marques citées appartiennent à leurs propriétaires respectifs.</p>
+    </dialog>
+
+    <!-- Visionneuse photo en grand -->
+    <dialog id="image-modal" class="image-modal" aria-label="Photo en entier">
+        <button type="button" class="image-modal-close" id="close-image-modal" aria-label="Fermer l'aperçu">×</button>
+        <img id="image-modal-img" src="" alt="Aperçu agrandi de votre objet">
     </dialog>
 
     <script src="script.js"></script>
